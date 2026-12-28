@@ -139,6 +139,63 @@ function Ring({ items }) {
   );
 }
 
+// A passport-size photo on an ID badge that hangs from a lanyard.
+// It sways, leans towards the pointer and flips over when clicked.
+function Badge() {
+  const [flipped, setFlipped] = useState(false);
+  const ref = useRef(null);
+  const facts = [
+    ["Experience", `${stats[0].value}${stats[0].suffix} years`],
+    ["Works with", "MERN · React Native · Wix Velo"],
+    ["Degree", education.degree],
+    ["Based in", profile.location],
+  ];
+  const lean = (x, y) => {
+    const s = ref.current.style;
+    s.setProperty("--ry", `${(x * 28).toFixed(1)}deg`);
+    s.setProperty("--rx", `${(-y * 20).toFixed(1)}deg`);
+    s.setProperty("--gx", `${((x + 0.5) * 100).toFixed(0)}%`);
+    s.setProperty("--gy", `${((y + 0.5) * 100).toFixed(0)}%`);
+  };
+  const move = (e) => {
+    if (calm()) return;
+    const box = ref.current.getBoundingClientRect();
+    lean((e.clientX - box.left) / box.width - 0.5, (e.clientY - box.top) / box.height - 0.5);
+  };
+  return (
+    <div className="badge-wrap" data-depth>
+      <div className="swing">
+        <i className="strap" aria-hidden="true" />
+        <button
+          type="button"
+          ref={ref}
+          className={flipped ? "badge flipped" : "badge"}
+          onPointerMove={move}
+          onPointerLeave={() => lean(0, 0)}
+          onClick={() => setFlipped(!flipped)}
+          aria-pressed={flipped}
+          aria-label="Flip the ID badge"
+        >
+          <span className="side">
+            <i className="slot" />
+            <span className="photo"><img src={profile.avatar} alt="Passport-size photo of Ankita" width="420" height="540" /></span>
+            <b>{profile.name}</b>
+            <small>{profile.title}</small>
+            <span className="place">{profile.location}</span>
+          </span>
+          <span className="side back">
+            <i className="slot" />
+            <b>{profile.name}</b>
+            {facts.map(([label, value]) => <span className="fact" key={label}><small>{label}</small>{value}</span>)}
+            <i className="bars" />
+          </span>
+        </button>
+      </div>
+      <p className="hint">{flipped ? "Click again to see the photo" : "Move over the badge, click to flip it"}</p>
+    </div>
+  );
+}
+
 function Contact() {
   const [form, setForm] = useState({ name: "", email: "", message: "" });
   const [status, setStatus] = useState({ type: "", text: "" });
@@ -246,6 +303,8 @@ export default function App() {
 
         <section id="about">
           <Head no="01">About</Head>
+          <div className="about-wrap">
+          <Badge />
           <div className="bento">
             <Tilt className="card wide" data-depth>
               <p className="lead">
@@ -257,6 +316,7 @@ export default function App() {
             {stats.map((s) => (
               <Tilt className="card stat" data-depth key={s.label}><strong><Counter value={s.value} suffix={s.suffix} /></strong><span>{s.label}</span></Tilt>
             ))}
+          </div>
           </div>
         </section>
 
