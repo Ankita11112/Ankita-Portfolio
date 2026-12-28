@@ -1,4 +1,5 @@
 import photo from "./ankita.webp";
+import cutout from "./ankita-cutout.webp";
 
 const GH = "https://github.com/Ankita11112";
 
@@ -13,6 +14,7 @@ export const profile = {
   linkedin: "https://www.linkedin.com/in/ankita-5a405a218/",
   title: "Full Stack Web & Mobile Developer",
   avatar: photo, // passport-size portrait (7:9)
+  cutout, // portrait with the background removed, for the hero
   resume: GH + "/Ankita-Portfolio/raw/main/Ankita_Resume.pdf",
 };
 
@@ -79,6 +81,14 @@ export const projects = [
   { title: "Spider Mower", type: "Full Stack", text: "Rebuilt spidermower.com on Wix with an SEO migration from the old site, plus a product configurator on Wix CMS.", tech: ["Wix", "Wix CMS", "SEO"] },
   { title: "Countries Explorer", type: "Frontend", text: "Browse every country with search, region filter, pagination, detail pages and dark mode.", tech: ["React", "REST Countries API"], link: GH + "/Various-Countries-flags-Project-React" },
   { title: "Travello", type: "Frontend", text: "Travel landing page with a video hero, destination cards and scroll animations.", tech: ["React", "Vite", "Sass"], link: GH + "/Travello-React-Project" },
+];
+
+// Total months of work experience at the end of each year, from the job dates above
+export const growth = [
+  { year: "2023", months: 7 },
+  { year: "2024", months: 18 },
+  { year: "2025", months: 29 },
+  { year: "2026", months: 41 },
 ];
 
 export const education = {
