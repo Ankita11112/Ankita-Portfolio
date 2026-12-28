@@ -101,23 +101,74 @@ const Head = ({ no, children }) => (
   <header className="head" data-depth><span>{no}</span><h2>{children}</h2></header>
 );
 
-// Project cards in a grid. Each card has a coloured cover with the project name.
-function Grid({ items }) {
+// Projects as a 3D cover flow: the chosen card faces you and its neighbours lean away on both sides.
+// Use the arrows, the arrow keys, a swipe, or click a side card. It moves on by itself until you touch it.
+function Flow({ items }) {
+  const [at, setAt] = useState(0);
+  const [auto, setAuto] = useState(!calm());
+  const drag = useRef({ x: null, moved: false });
+  const n = items.length;
+  const go = (i) => setAt(((i % n) + n) % n);
+
+  useEffect(() => {
+    if (!auto || n < 2) return;
+    const timer = setInterval(() => setAt((i) => (i + 1) % n), 3200);
+    return () => clearInterval(timer);
+  }, [auto, n]);
+
+  const keys = (e) => {
+    if (e.key === "ArrowRight") go(at + 1);
+    if (e.key === "ArrowLeft") go(at - 1);
+  };
+  const up = (e) => {
+    const from = drag.current.x;
+    drag.current.x = null;
+    if (from === null || Math.abs(e.clientX - from) < 40) return;
+    drag.current.moved = true;
+    go(at + (e.clientX < from ? 1 : -1));
+  };
+  const pick = (i) => {
+    if (drag.current.moved) { drag.current.moved = false; return; }
+    if (i !== at) go(i);
+  };
+
   return (
-    <div className="grid">
-      {items.map((p) => (
-        <Tilt as="article" className="card project" data-depth key={p.title}>
-          <div className="cover" style={{ "--h": (projects.indexOf(p) * 53 + 250) % 360 }} aria-hidden="true">
-            <i /><i /><i />
-            <span>{p.title}</span>
-          </div>
-          <span className="tag">{p.type}</span>
-          <h3>{p.title}</h3>
-          <p>{p.text}</p>
-          <div className="tech">{p.tech.map((t) => <span key={t}>{t}</span>)}</div>
-          {p.link ? <a className="more" href={p.link} target="_blank" rel="noreferrer">View code on GitHub</a> : <span className="more muted">Client project</span>}
-        </Tilt>
-      ))}
+    <div className="flow-wrap" data-depth onPointerEnter={() => setAuto(false)} onFocus={() => setAuto(false)}>
+      <div className="flow" tabIndex={0} role="group" aria-label="Projects. Use the left and right arrow keys." onKeyDown={keys}
+        onPointerDown={(e) => { drag.current = { x: e.clientX, moved: false }; }} onPointerUp={up}>
+        {items.map((p, i) => {
+          let d = i - at;
+          if (n > 4 && d > n / 2) d -= n;
+          if (n > 4 && d < -n / 2) d += n;
+          const far = Math.abs(d);
+          return (
+            <article
+              key={p.title}
+              className={d === 0 ? "card project active" : "card project"}
+              aria-hidden={d !== 0}
+              style={{ transform: `translateX(${Math.sign(d) * (far ? 66 + (far - 1) * 38 : 0)}%) translateZ(${-far * 150}px) rotateY(${d === 0 ? 0 : d < 0 ? 46 : -46}deg)`, zIndex: 50 - far, opacity: far > 3 ? 0 : 1, pointerEvents: far > 3 ? "none" : "auto" }}
+              onClick={() => pick(i)}
+            >
+              <div className="cover" style={{ "--h": (projects.indexOf(p) * 53 + 250) % 360 }} aria-hidden="true">
+                <i /><i /><i />
+                <span>{p.title}</span>
+              </div>
+              <span className="tag">{p.type}</span>
+              <h3>{p.title}</h3>
+              <p>{p.text}</p>
+              <div className="tech">{p.tech.map((t) => <span key={t}>{t}</span>)}</div>
+              {p.link ? <a className="more" href={p.link} target="_blank" rel="noreferrer" tabIndex={d === 0 ? 0 : -1}>View code on GitHub</a> : <span className="more muted">Client project</span>}
+            </article>
+          );
+        })}
+      </div>
+      {n > 1 && (
+        <div className="flow-nav">
+          <button onClick={() => go(at - 1)} aria-label="Previous project">&larr;</button>
+          <span>{at + 1} / {n}</span>
+          <button onClick={() => go(at + 1)} aria-label="Next project">&rarr;</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -151,63 +202,6 @@ function Progress() {
         </div>
         <p className="chart-note">Drag the chart to turn it.</p>
       </div>
-    </div>
-  );
-}
-
-// A passport-size photo on an ID badge that hangs from a lanyard.
-// It sways, leans towards the pointer and flips over when clicked.
-function Badge() {
-  const [flipped, setFlipped] = useState(false);
-  const ref = useRef(null);
-  const facts = [
-    ["Experience", `${stats[0].value}${stats[0].suffix} years`],
-    ["Works with", "MERN · React Native · Wix Velo"],
-    ["Degree", education.degree],
-    ["Based in", profile.location],
-  ];
-  const lean = (x, y) => {
-    const s = ref.current.style;
-    s.setProperty("--ry", `${(x * 28).toFixed(1)}deg`);
-    s.setProperty("--rx", `${(-y * 20).toFixed(1)}deg`);
-    s.setProperty("--gx", `${((x + 0.5) * 100).toFixed(0)}%`);
-    s.setProperty("--gy", `${((y + 0.5) * 100).toFixed(0)}%`);
-  };
-  const move = (e) => {
-    if (calm()) return;
-    const box = ref.current.getBoundingClientRect();
-    lean((e.clientX - box.left) / box.width - 0.5, (e.clientY - box.top) / box.height - 0.5);
-  };
-  return (
-    <div className="badge-wrap" data-depth>
-      <div className="swing">
-        <i className="strap" aria-hidden="true" />
-        <button
-          type="button"
-          ref={ref}
-          className={flipped ? "badge flipped" : "badge"}
-          onPointerMove={move}
-          onPointerLeave={() => lean(0, 0)}
-          onClick={() => setFlipped(!flipped)}
-          aria-pressed={flipped}
-          aria-label="Flip the ID badge"
-        >
-          <span className="side">
-            <i className="slot" />
-            <span className="photo"><img src={profile.avatar} alt="Passport-size photo of Ankita" width="420" height="540" /></span>
-            <b>{profile.name}</b>
-            <small>{profile.title}</small>
-            <span className="place">{profile.location}</span>
-          </span>
-          <span className="side back">
-            <i className="slot" />
-            <b>{profile.name}</b>
-            {facts.map(([label, value]) => <span className="fact" key={label}><small>{label}</small>{value}</span>)}
-            <i className="bars" />
-          </span>
-        </button>
-      </div>
-      <p className="hint">{flipped ? "Click again to see the photo" : "Move over the badge, click to flip it"}</p>
     </div>
   );
 }
@@ -291,8 +285,7 @@ export default function App() {
         <section className="hero">
           <div className="poster">
             <h1 className="giant" aria-label={`${profile.name}, Full Stack Developer`}><span>Full Stack</span><span>Developer</span></h1>
-            <img className="cutout" src={profile.cutout} alt="Portrait of Ankita" width="520" height="688" />
-            <p className="giant line" aria-hidden="true"><span>Full Stack</span><span>Developer</span></p>
+            <div className="portrait"><img className="cutout" src={profile.cutout} alt="Portrait of Ankita" width="440" height="644" /></div>
             {CHIPS.map((name, i) => <span className={`float c${i}`} key={name}>{name}</span>)}
             <span className="float years"><b>{stats[0].value}{stats[0].suffix}</b> years of experience</span>
           </div>
@@ -319,8 +312,6 @@ export default function App() {
 
         <section id="about">
           <Head no="01">About</Head>
-          <div className="about-wrap">
-          <Badge />
           <div className="bento">
             <Tilt className="card wide" data-depth>
               <p className="lead">
@@ -332,7 +323,6 @@ export default function App() {
             {stats.map((s) => (
               <Tilt className="card stat" data-depth key={s.label}><strong><Counter value={s.value} suffix={s.suffix} /></strong><span>{s.label}</span></Tilt>
             ))}
-          </div>
           </div>
         </section>
 
@@ -373,7 +363,7 @@ export default function App() {
           <div className="chips" data-depth>
             {types.map((t) => <button key={t} className={filter === t ? "chip on" : "chip"} aria-pressed={filter === t} onClick={() => setFilter(t)}>{t}</button>)}
           </div>
-          <Grid items={shown} />
+          <Flow items={shown} key={filter} />
         </section>
 
         <section id="contact">
