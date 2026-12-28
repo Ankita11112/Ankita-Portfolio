@@ -8,7 +8,14 @@ export default function Scene({ dark }) {
   useEffect(() => {
     const el = mount.current;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    } catch (error) {
+      // No WebGL on this device: show the CSS 3D version instead of failing.
+      el.classList.add("no-webgl");
+      return;
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     el.appendChild(renderer.domElement);
 
@@ -103,5 +110,13 @@ export default function Scene({ dark }) {
     };
   }, [dark]);
 
-  return <div ref={mount} className="scene" aria-hidden="true" />;
+  return (
+    <div ref={mount} className="scene" aria-hidden="true">
+      <div className="css3d">
+        {["c1", "c2", "c3", "c4"].map((name) => (
+          <div className={`cube ${name}`} key={name}><i /><i /><i /><i /><i /><i /></div>
+        ))}
+      </div>
+    </div>
+  );
 }
