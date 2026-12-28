@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import { profile, stats, skills, experience, projects, education } from "./data.js";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { profile, stats, skills, experience, projects, education, growth } from "./data.js";
 import { ScrollProgress, SkillSphere, Tilt } from "./fx.jsx";
 
+// three.js is only loaded when the chart is needed.
+const Chart3D = lazy(() => import("./Chart3D.jsx"));
+
 const API = import.meta.env.VITE_API_URL || "";
-const NAV = ["about", "skills", "experience", "projects", "contact"];
+const NAV = ["about", "skills", "progress", "experience", "projects", "contact"];
 const ALL_SKILLS = Object.values(skills).flat();
-const FACES = ["React", "Node.js", "MongoDB", "React Native", "Wix Velo"];
+const CHIPS = ["React", "Node.js", "MongoDB", "React Native", "Wix Velo"];
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Types and deletes each role in turn.
@@ -30,7 +33,7 @@ function useTyping(words) {
 
 // Drives the 3D motion from scrolling and the pointer.
 // Every [data-depth] block gets --p (1 below the screen centre, 0 at it, -1 above) and --a (its size),
-// which the stylesheet turns into tilt, slide and fade. The hero cube reads --spin and --lean.
+// which the stylesheet turns into tilt, slide and fade. The hero poster reads --px and --py (pointer position).
 function useDepth() {
   useEffect(() => {
     if (calm()) return;
@@ -42,8 +45,8 @@ function useDepth() {
       const vh = window.innerHeight;
       const mid = vh / 2;
       root.style.setProperty("--scroll", window.scrollY.toFixed(0));
-      root.style.setProperty("--spin", `${(window.scrollY * 0.3 + pointer.x * 50).toFixed(1)}deg`);
-      root.style.setProperty("--lean", `${(-14 - pointer.y * 26).toFixed(1)}deg`);
+      root.style.setProperty("--px", pointer.x.toFixed(3));
+      root.style.setProperty("--py", pointer.y.toFixed(3));
       document.querySelectorAll("[data-depth]").forEach((el) => {
         const box = el.getBoundingClientRect();
         const gap = mid < box.top ? box.top - mid : mid > box.bottom ? box.bottom - mid : 0;
@@ -98,43 +101,56 @@ const Head = ({ no, children }) => (
   <header className="head" data-depth><span>{no}</span><h2>{children}</h2></header>
 );
 
-// Projects arranged on a 3D ring that turns to bring one card to the front.
-function Ring({ items }) {
-  const [turn, setTurn] = useState(0);
-  const n = items.length;
-  const step = 360 / n;
-  const radius = n > 2 ? Math.round(165 / Math.tan(Math.PI / n)) + 30 : n === 2 ? 190 : 0;
-  const front = ((turn % n) + n) % n;
-  const go = (i) => {
-    let d = (((i - turn) % n) + n) % n;
-    if (d > n / 2) d -= n;
-    setTurn(turn + d);
-  };
+// Project cards in a grid. Each card has a coloured cover with the project name.
+function Grid({ items }) {
   return (
-    <div className="ring-wrap" data-depth>
-      <div className="ring" style={{ transform: `translateZ(${-radius}px) rotateY(${-turn * step}deg)` }}>
-        {items.map((p, i) => (
-          <article
-            className={i === front ? "card project active" : "card project"}
-            style={{ transform: `rotateY(${i * step}deg) translateZ(${radius}px)` }}
-            onClick={() => go(i)}
-            key={p.title}
-          >
-            <span className="tag">{p.type}</span>
-            <h3>{p.title}</h3>
-            <p>{p.text}</p>
-            <div className="tech">{p.tech.map((t) => <span key={t}>{t}</span>)}</div>
-            {p.link ? <a className="more" href={p.link} target="_blank" rel="noreferrer">View code on GitHub</a> : <span className="more muted">Client project</span>}
-          </article>
-        ))}
+    <div className="grid">
+      {items.map((p) => (
+        <Tilt as="article" className="card project" data-depth key={p.title}>
+          <div className="cover" style={{ "--h": (projects.indexOf(p) * 53 + 250) % 360 }} aria-hidden="true">
+            <i /><i /><i />
+            <span>{p.title}</span>
+          </div>
+          <span className="tag">{p.type}</span>
+          <h3>{p.title}</h3>
+          <p>{p.text}</p>
+          <div className="tech">{p.tech.map((t) => <span key={t}>{t}</span>)}</div>
+          {p.link ? <a className="more" href={p.link} target="_blank" rel="noreferrer">View code on GitHub</a> : <span className="more muted">Client project</span>}
+        </Tilt>
+      ))}
+    </div>
+  );
+}
+
+// Progress in numbers. Each set of numbers is shown as a 3D bar chart (three.js).
+function Progress() {
+  const sets = useMemo(() => {
+    const count = (list) => Object.entries(list.reduce((m, k) => ({ ...m, [k]: (m[k] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]);
+    return [
+      { key: "Experience", hint: "Total years worked, at the end of each year", unit: " yrs", data: growth.map((g) => ({ label: g.year, value: g.months, text: (g.months / 12).toFixed(1) })) },
+      { key: "Tech I use most", hint: "How many projects on this page use each one", unit: "", data: count(projects.flatMap((p) => p.tech)).slice(0, 6).map(([label, value]) => ({ label, value })) },
+      { key: "Project types", hint: "Projects on this page, by type", unit: "", data: count(projects.map((p) => p.type)).map(([label, value]) => ({ label, value })) },
+    ];
+  }, []);
+  const [tab, setTab] = useState(0);
+  const set = sets[tab];
+  return (
+    <div className="progress-wrap">
+      <div className="card chart-card" data-depth>
+        <Suspense fallback={<div className="chart3d" />}>
+          <Chart3D data={set.data} unit={set.unit} key={set.key} />
+        </Suspense>
       </div>
-      {n > 1 && (
-        <div className="ring-nav">
-          <button onClick={() => setTurn(turn - 1)} aria-label="Previous project">&larr;</button>
-          <span>{front + 1} / {n}</span>
-          <button onClick={() => setTurn(turn + 1)} aria-label="Next project">&rarr;</button>
+      <div className="chart-side" data-depth>
+        <div className="tabs" role="tablist" aria-label="Choose a chart">
+          {sets.map((s, i) => (
+            <button key={s.key} role="tab" aria-selected={i === tab} className={i === tab ? "tab on" : "tab"} onClick={() => setTab(i)}>
+              <b>{s.key}</b><small>{s.hint}</small>
+            </button>
+          ))}
         </div>
-      )}
+        <p className="chart-note">Drag the chart to turn it.</p>
+      </div>
     </div>
   );
 }
@@ -235,7 +251,7 @@ function Contact() {
 
 export default function App() {
   const typed = useTyping(profile.roles);
-  const [dark, setDark] = useState(true);
+  const [dark, setDark] = useState(false);
   const [menu, setMenu] = useState(false);
   const [active, setActive] = useState("");
   const [filter, setFilter] = useState("All");
@@ -257,7 +273,6 @@ export default function App() {
       <ScrollProgress />
       <div className="backdrop" aria-hidden="true">
         <i className="blob b1" /><i className="blob b2" /><i className="blob b3" />
-        {["k1", "k2", "k3", "k4", "k5"].map((k) => <div className={`bit ${k}`} key={k}><i /><i /><i /><i /><i /><i /></div>)}
         <i className="spot" />
       </div>
 
@@ -274,27 +289,28 @@ export default function App() {
 
       <main id="top">
         <section className="hero">
-          <div className="hero-text">
-            <p className="eyebrow">Hello, I'm</p>
-            <h1 className="glow">{profile.name}</h1>
-            <p className="typed" aria-label={profile.roles.join(", ")}>{typed}<span className="caret" /></p>
-            <p className="lead">{profile.intro}</p>
-            <div className="actions">
-              <a className="btn primary" href="#projects">View my work</a>
-              <a className="btn" href={profile.resume}>Download resume</a>
-            </div>
-            <div className="links">
-              <a href={profile.github} target="_blank" rel="noreferrer">GitHub</a>
-              <a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
-              <a href={`mailto:${profile.email}`}>Email</a>
-            </div>
+          <div className="poster">
+            <h1 className="giant" aria-label={`${profile.name}, Full Stack Developer`}><span>Full Stack</span><span>Developer</span></h1>
+            <img className="cutout" src={profile.cutout} alt="Portrait of Ankita" width="520" height="688" />
+            <p className="giant line" aria-hidden="true"><span>Full Stack</span><span>Developer</span></p>
+            {CHIPS.map((name, i) => <span className={`float c${i}`} key={name}>{name}</span>)}
+            <span className="float years"><b>{stats[0].value}{stats[0].suffix}</b> years of experience</span>
           </div>
-          <div className="stage">
-            <i className="orbit o1" /><i className="orbit o2" /><i className="orbit o3" />
-            <div className="lean">
-              <div className="cube">
-                <div className="face front"><img src={profile.avatar} alt="Portrait of Ankita" /></div>
-                {FACES.map((name, i) => <div className={`face f${i}`} key={name} aria-hidden="true"><span>{name}</span></div>)}
+          <div className="hero-row">
+            <div>
+              <p className="eyebrow">Hello, I'm {profile.name}</p>
+              <p className="typed" aria-label={profile.roles.join(", ")}>{typed}<span className="caret" /></p>
+            </div>
+            <p className="lead">{profile.intro}</p>
+            <div className="hero-cta">
+              <div className="actions">
+                <a className="btn primary" href="#projects">View my work</a>
+                <a className="btn" href={profile.resume}>Download resume</a>
+              </div>
+              <div className="links">
+                <a href={profile.github} target="_blank" rel="noreferrer">GitHub</a>
+                <a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
+                <a href={`mailto:${profile.email}`}>Email</a>
               </div>
             </div>
           </div>
@@ -333,8 +349,13 @@ export default function App() {
           <div className="marquee" aria-hidden="true"><div>{[...ALL_SKILLS, ...ALL_SKILLS].map((s, i) => <span key={i}>{s}</span>)}</div></div>
         </section>
 
+        <section id="progress">
+          <Head no="03">Progress</Head>
+          <Progress />
+        </section>
+
         <section id="experience">
-          <Head no="03">Experience</Head>
+          <Head no="04">Experience</Head>
           <ol className="zig">
             {experience.map((job) => (
               <li className="card" data-depth key={job.company}>
@@ -348,15 +369,15 @@ export default function App() {
         </section>
 
         <section id="projects">
-          <Head no="04">Projects</Head>
+          <Head no="05">Projects</Head>
           <div className="chips" data-depth>
             {types.map((t) => <button key={t} className={filter === t ? "chip on" : "chip"} aria-pressed={filter === t} onClick={() => setFilter(t)}>{t}</button>)}
           </div>
-          <Ring items={shown} key={filter} />
+          <Grid items={shown} />
         </section>
 
         <section id="contact">
-          <Head no="05">Contact</Head>
+          <Head no="06">Contact</Head>
           <div className="contact">
             <div data-depth>
               <p className="lead">Have a role or a project in mind? Send me a message and I'll get back to you.</p>
