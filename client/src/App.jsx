@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { ScrollProgress, SkillSphere, Tilt } from "./fx.jsx";
 import { profile, stats, skills, experience, projects, education } from "./data.js";
 
 const API = import.meta.env.VITE_API_URL || "";
+// The 3D scene is loaded separately so the page text appears straight away.
+const Scene = lazy(() => import("./Scene.jsx"));
+const ALL_SKILLS = Object.values(skills).flat();
 const NAV = ["about", "skills", "experience", "projects", "contact"];
 
 // Types and deletes each role in turn.
@@ -115,6 +119,7 @@ export default function App() {
 
   return (
     <>
+      <ScrollProgress />
       <header className="nav">
         <a className="logo" href="#top">Ankita<span>.</span></a>
         <nav className={menu ? "open" : ""} onClick={() => setMenu(false)}>
@@ -128,9 +133,10 @@ export default function App() {
 
       <main id="top">
         <section className="hero">
-          <div>
+          <Suspense fallback={null}><Scene dark={dark} /></Suspense>
+          <div className="hero-text">
             <p className="eyebrow">Hello, I'm</p>
-            <h1>{profile.name}</h1>
+            <h1 className="glow">{profile.name}</h1>
             <p className="typed" aria-label={profile.roles.join(", ")}>{typed}<span className="caret" /></p>
             <p className="lead">{profile.intro}</p>
             <div className="actions">
@@ -143,7 +149,7 @@ export default function App() {
               <a href={`mailto:${profile.email}`}>Email</a>
             </div>
           </div>
-          <div className="portrait"><img src={profile.avatar} alt="Portrait of Ankita" width="320" height="320" /></div>
+          <Tilt className="portrait-wrap"><div className="portrait"><img src={profile.avatar} alt="Portrait of Ankita" width="320" height="320" /></div></Tilt>
         </section>
 
         <Reveal as="section" id="about">
@@ -153,18 +159,23 @@ export default function App() {
             Wix Velo, building job portals, e-learning platforms, e-commerce stores and client websites end to end.
           </p>
           <div className="stats">
-            {stats.map((s) => <div className="card stat" key={s.label}><strong><Counter value={s.value} suffix={s.suffix} /></strong><span>{s.label}</span></div>)}
+            {stats.map((s) => <Tilt className="card stat" key={s.label}><strong><Counter value={s.value} suffix={s.suffix} /></strong><span>{s.label}</span></Tilt>)}
           </div>
           <p className="edu"><b>{education.degree}</b> · {education.school} · {education.period} · {education.score}</p>
         </Reveal>
 
         <Reveal as="section" id="skills">
           <h2>Skills</h2>
+          <div className="skills-wrap">
+          <div>
           <div className="chips" role="tablist">
             {Object.keys(skills).map((k) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "chip on" : "chip"} onClick={() => setTab(k)}>{k}</button>)}
           </div>
           <div className="skill-grid" key={tab}>
             {skills[tab].map((s, i) => <span className="skill" style={{ animationDelay: `${i * 50}ms` }} key={s}>{s}</span>)}
+          </div>
+          </div>
+          <SkillSphere items={ALL_SKILLS} />
           </div>
         </Reveal>
 
@@ -189,13 +200,13 @@ export default function App() {
           </div>
           <div className="grid" key={filter}>
             {shown.map((p, i) => (
-              <article className="card project" style={{ animationDelay: `${i * 60}ms` }} key={p.title}>
+              <Tilt as="article" className="card project" style={{ animationDelay: `${i * 60}ms` }} key={p.title}>
                 <span className="tag">{p.type}</span>
                 <h3>{p.title}</h3>
                 <p>{p.text}</p>
                 <div className="tech">{p.tech.map((t) => <span key={t}>{t}</span>)}</div>
                 {p.link ? <a className="more" href={p.link} target="_blank" rel="noreferrer">View code on GitHub</a> : <span className="more muted">Client project</span>}
-              </article>
+              </Tilt>
             ))}
           </div>
         </Reveal>
