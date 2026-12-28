@@ -46,7 +46,7 @@ export const experience = [
   {
     company: "V Recruiter",
     role: "Full Stack Web Developer",
-    period: "Jul 2024 - Feb 2025",
+    period: "Aug 2024 - Feb 2025",
     points: [
       "Designed and developed the JobHub job portal and Resume Creator platforms on the MERN stack.",
       "Built responsive candidate, employer and admin dashboards for recruitment workflows.",
@@ -56,7 +56,7 @@ export const experience = [
   {
     company: "Omninos Technologies",
     role: "ReactJS Developer",
-    period: "Jul 2023 - Jun 2024",
+    period: "Jun 2023 - Jun 2024",
     points: [
       "Developed React.js applications and reusable UI components for e-learning, e-commerce and corporate platforms.",
       "Improved responsiveness, mobile compatibility and page load performance.",
@@ -75,6 +75,8 @@ export const projects = [
   { title: "APMA Pro", type: "Client Work", text: "Professional and educational services platform with structured CMS collections and dynamic course pages.", tech: ["Wix Velo", "Wix CMS"] },
   { title: "Evelyn Awaits", type: "Client Work", text: "Image generation feature that lets customers create and frame personalized images.", tech: ["Wix Velo", "Cloudinary API"] },
   { title: "Ritually", type: "Client Work", text: "Spiritual services platform with online pooja booking, secure payments and a management dashboard.", tech: ["Online Booking", "Payments"] },
+  { title: "Edunira", type: "Client Work", text: "Edunira platform on Wix Velo, including its Institution Dashboard and Admin Dashboard.", tech: ["Wix Velo", "Wix CMS"] },
+  { title: "Spider Mower", type: "Client Work", text: "Rebuilt spidermower.com on Wix with an SEO migration from the old site, plus a product configurator on Wix CMS.", tech: ["Wix", "Wix CMS", "SEO"] },
   { title: "Countries Explorer", type: "Frontend", text: "Browse every country with search, region filter, pagination, detail pages and dark mode.", tech: ["React", "REST Countries API"], link: GH + "/Various-Countries-flags-Project-React" },
   { title: "Travello", type: "Frontend", text: "Travel landing page with a video hero, destination cards and scroll animations.", tech: ["React", "Vite", "Sass"], link: GH + "/Travello-React-Project" },
 ];
