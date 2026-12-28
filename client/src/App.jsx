@@ -1,12 +1,12 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { ScrollProgress, SkillSphere, Tilt } from "./fx.jsx";
+import { useEffect, useRef, useState } from "react";
 import { profile, stats, skills, experience, projects, education } from "./data.js";
+import { ScrollProgress, SkillSphere, Tilt } from "./fx.jsx";
 
 const API = import.meta.env.VITE_API_URL || "";
-// The 3D scene is loaded separately so the page text appears straight away.
-const Scene = lazy(() => import("./Scene.jsx"));
-const ALL_SKILLS = Object.values(skills).flat();
 const NAV = ["about", "skills", "experience", "projects", "contact"];
+const ALL_SKILLS = Object.values(skills).flat();
+const FACES = ["React", "Node.js", "MongoDB", "React Native", "Wix Velo"];
+const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Types and deletes each role in turn.
 function useTyping(words) {
@@ -28,16 +28,49 @@ function useTyping(words) {
   return text;
 }
 
-// Fades a section in the first time it scrolls into view.
-function Reveal({ as: Tag = "div", className = "", children, ...rest }) {
-  const ref = useRef(null);
-  const [shown, setShown] = useState(false);
+// Drives the 3D motion from scrolling and the pointer.
+// Every [data-depth] block gets --p (1 below the screen centre, 0 at it, -1 above) and --a (its size),
+// which the stylesheet turns into tilt, slide and fade. The hero cube reads --spin and --lean.
+function useDepth() {
   useEffect(() => {
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setShown(true); io.disconnect(); } }, { threshold: 0.12 });
-    io.observe(ref.current);
-    return () => io.disconnect();
+    if (calm()) return;
+    const root = document.documentElement;
+    const pointer = { x: 0, y: 0 };
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const vh = window.innerHeight;
+      const mid = vh / 2;
+      root.style.setProperty("--scroll", window.scrollY.toFixed(0));
+      root.style.setProperty("--spin", `${(window.scrollY * 0.3 + pointer.x * 50).toFixed(1)}deg`);
+      root.style.setProperty("--lean", `${(-14 - pointer.y * 26).toFixed(1)}deg`);
+      document.querySelectorAll("[data-depth]").forEach((el) => {
+        const box = el.getBoundingClientRect();
+        const gap = mid < box.top ? box.top - mid : mid > box.bottom ? box.bottom - mid : 0;
+        const p = Math.max(-1, Math.min(1, gap / (vh * 0.55)));
+        el.style.setProperty("--p", p.toFixed(3));
+        el.style.setProperty("--a", Math.abs(p).toFixed(3));
+      });
+    };
+    const request = () => { if (!frame) frame = requestAnimationFrame(update); };
+    const onPointer = (e) => {
+      pointer.x = e.clientX / window.innerWidth - 0.5;
+      pointer.y = e.clientY / window.innerHeight - 0.5;
+      root.style.setProperty("--mx", `${e.clientX}px`);
+      root.style.setProperty("--my", `${e.clientY}px`);
+      request();
+    };
+    update();
+    window.addEventListener("scroll", request, { passive: true });
+    window.addEventListener("resize", request);
+    window.addEventListener("pointermove", onPointer);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", request);
+      window.removeEventListener("resize", request);
+      window.removeEventListener("pointermove", onPointer);
+    };
   }, []);
-  return <Tag ref={ref} className={`reveal ${shown ? "in" : ""} ${className}`} {...rest}>{children}</Tag>;
 }
 
 function Counter({ value, suffix }) {
@@ -59,6 +92,51 @@ function Counter({ value, suffix }) {
     return () => io.disconnect();
   }, [value]);
   return <span ref={ref}>{n}{suffix}</span>;
+}
+
+const Head = ({ no, children }) => (
+  <header className="head" data-depth><span>{no}</span><h2>{children}</h2></header>
+);
+
+// Projects arranged on a 3D ring that turns to bring one card to the front.
+function Ring({ items }) {
+  const [turn, setTurn] = useState(0);
+  const n = items.length;
+  const step = 360 / n;
+  const radius = n > 2 ? Math.round(165 / Math.tan(Math.PI / n)) + 30 : n === 2 ? 190 : 0;
+  const front = ((turn % n) + n) % n;
+  const go = (i) => {
+    let d = (((i - turn) % n) + n) % n;
+    if (d > n / 2) d -= n;
+    setTurn(turn + d);
+  };
+  return (
+    <div className="ring-wrap" data-depth>
+      <div className="ring" style={{ transform: `translateZ(${-radius}px) rotateY(${-turn * step}deg)` }}>
+        {items.map((p, i) => (
+          <article
+            className={i === front ? "card project active" : "card project"}
+            style={{ transform: `rotateY(${i * step}deg) translateZ(${radius}px)` }}
+            onClick={() => go(i)}
+            key={p.title}
+          >
+            <span className="tag">{p.type}</span>
+            <h3>{p.title}</h3>
+            <p>{p.text}</p>
+            <div className="tech">{p.tech.map((t) => <span key={t}>{t}</span>)}</div>
+            {p.link ? <a className="more" href={p.link} target="_blank" rel="noreferrer">View code on GitHub</a> : <span className="more muted">Client project</span>}
+          </article>
+        ))}
+      </div>
+      {n > 1 && (
+        <div className="ring-nav">
+          <button onClick={() => setTurn(turn - 1)} aria-label="Previous project">&larr;</button>
+          <span>{front + 1} / {n}</span>
+          <button onClick={() => setTurn(turn + 1)} aria-label="Next project">&rarr;</button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function Contact() {
@@ -88,7 +166,7 @@ function Contact() {
   };
 
   return (
-    <form className="card form" onSubmit={submit}>
+    <form className="card form" onSubmit={submit} data-depth>
       <label>Name<input name="name" value={form.name} onChange={change} required maxLength={100} /></label>
       <label>Email<input name="email" type="email" value={form.email} onChange={change} required /></label>
       <label>Message<textarea name="message" rows="5" value={form.message} onChange={change} required maxLength={2000} /></label>
@@ -103,10 +181,10 @@ export default function App() {
   const [dark, setDark] = useState(true);
   const [menu, setMenu] = useState(false);
   const [active, setActive] = useState("");
-  const [tab, setTab] = useState(Object.keys(skills)[0]);
   const [filter, setFilter] = useState("All");
   const types = ["All", ...new Set(projects.map((p) => p.type))];
   const shown = projects.filter((p) => filter === "All" || p.type === filter);
+  useDepth();
 
   useEffect(() => { document.documentElement.dataset.theme = dark ? "dark" : "light"; }, [dark]);
 
@@ -120,6 +198,12 @@ export default function App() {
   return (
     <>
       <ScrollProgress />
+      <div className="backdrop" aria-hidden="true">
+        <i className="blob b1" /><i className="blob b2" /><i className="blob b3" />
+        {["k1", "k2", "k3", "k4", "k5"].map((k) => <div className={`bit ${k}`} key={k}><i /><i /><i /><i /><i /><i /></div>)}
+        <i className="spot" />
+      </div>
+
       <header className="nav">
         <a className="logo" href="#top">Ankita<span>.</span></a>
         <nav className={menu ? "open" : ""} onClick={() => setMenu(false)}>
@@ -133,7 +217,6 @@ export default function App() {
 
       <main id="top">
         <section className="hero">
-          <Suspense fallback={null}><Scene dark={dark} /></Suspense>
           <div className="hero-text">
             <p className="eyebrow">Hello, I'm</p>
             <h1 className="glow">{profile.name}</h1>
@@ -149,41 +232,52 @@ export default function App() {
               <a href={`mailto:${profile.email}`}>Email</a>
             </div>
           </div>
-          <Tilt className="portrait-wrap"><div className="portrait"><img src={profile.avatar} alt="Portrait of Ankita" width="320" height="320" /></div></Tilt>
+          <div className="stage">
+            <i className="orbit o1" /><i className="orbit o2" /><i className="orbit o3" />
+            <div className="lean">
+              <div className="cube">
+                <div className="face front"><img src={profile.avatar} alt="Portrait of Ankita" /></div>
+                {FACES.map((name, i) => <div className={`face f${i}`} key={name} aria-hidden="true"><span>{name}</span></div>)}
+              </div>
+            </div>
+          </div>
+          <a className="scroll-hint" href="#about">Scroll to explore</a>
         </section>
 
-        <Reveal as="section" id="about">
-          <h2>About</h2>
-          <p className="lead">
-            Full stack web and mobile developer based in {profile.location}. I have worked across the MERN stack, React Native and
-            Wix Velo, building job portals, e-learning platforms, e-commerce stores and client websites end to end.
-          </p>
-          <div className="stats">
-            {stats.map((s) => <Tilt className="card stat" key={s.label}><strong><Counter value={s.value} suffix={s.suffix} /></strong><span>{s.label}</span></Tilt>)}
+        <section id="about">
+          <Head no="01">About</Head>
+          <div className="bento">
+            <Tilt className="card wide" data-depth>
+              <p className="lead">
+                Full stack web and mobile developer based in {profile.location}. I have worked across the MERN stack, React Native and
+                Wix Velo, building job portals, e-learning platforms, e-commerce stores and client websites end to end.
+              </p>
+              <p className="edu"><b>{education.degree}</b><br />{education.school} · {education.period} · {education.score}</p>
+            </Tilt>
+            {stats.map((s) => (
+              <Tilt className="card stat" data-depth key={s.label}><strong><Counter value={s.value} suffix={s.suffix} /></strong><span>{s.label}</span></Tilt>
+            ))}
           </div>
-          <p className="edu"><b>{education.degree}</b> · {education.school} · {education.period} · {education.score}</p>
-        </Reveal>
+        </section>
 
-        <Reveal as="section" id="skills">
-          <h2>Skills</h2>
+        <section id="skills">
+          <Head no="02">Skills</Head>
           <div className="skills-wrap">
-          <div>
-          <div className="chips" role="tablist">
-            {Object.keys(skills).map((k) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "chip on" : "chip"} onClick={() => setTab(k)}>{k}</button>)}
+            <div data-depth><SkillSphere items={ALL_SKILLS} /></div>
+            <div className="groups">
+              {Object.entries(skills).map(([group, list]) => (
+                <Tilt className="card group" data-depth key={group}><h3>{group}</h3><p>{list.join(" · ")}</p></Tilt>
+              ))}
+            </div>
           </div>
-          <div className="skill-grid" key={tab}>
-            {skills[tab].map((s, i) => <span className="skill" style={{ animationDelay: `${i * 50}ms` }} key={s}>{s}</span>)}
-          </div>
-          </div>
-          <SkillSphere items={ALL_SKILLS} />
-          </div>
-        </Reveal>
+          <div className="marquee" aria-hidden="true"><div>{[...ALL_SKILLS, ...ALL_SKILLS].map((s, i) => <span key={i}>{s}</span>)}</div></div>
+        </section>
 
-        <Reveal as="section" id="experience">
-          <h2>Experience</h2>
-          <ol className="timeline">
+        <section id="experience">
+          <Head no="03">Experience</Head>
+          <ol className="zig">
             {experience.map((job) => (
-              <li key={job.company}>
+              <li className="card" data-depth key={job.company}>
                 <span className="period">{job.period}</span>
                 <h3>{job.role}</h3>
                 <p className="company">{job.company}</p>
@@ -191,37 +285,27 @@ export default function App() {
               </li>
             ))}
           </ol>
-        </Reveal>
+        </section>
 
-        <Reveal as="section" id="projects">
-          <h2>Projects</h2>
-          <div className="chips">
+        <section id="projects">
+          <Head no="04">Projects</Head>
+          <div className="chips" data-depth>
             {types.map((t) => <button key={t} className={filter === t ? "chip on" : "chip"} aria-pressed={filter === t} onClick={() => setFilter(t)}>{t}</button>)}
           </div>
-          <div className="grid" key={filter}>
-            {shown.map((p, i) => (
-              <Tilt as="article" className="card project" style={{ animationDelay: `${i * 60}ms` }} key={p.title}>
-                <span className="tag">{p.type}</span>
-                <h3>{p.title}</h3>
-                <p>{p.text}</p>
-                <div className="tech">{p.tech.map((t) => <span key={t}>{t}</span>)}</div>
-                {p.link ? <a className="more" href={p.link} target="_blank" rel="noreferrer">View code on GitHub</a> : <span className="more muted">Client project</span>}
-              </Tilt>
-            ))}
-          </div>
-        </Reveal>
+          <Ring items={shown} key={filter} />
+        </section>
 
-        <Reveal as="section" id="contact">
-          <h2>Contact</h2>
+        <section id="contact">
+          <Head no="05">Contact</Head>
           <div className="contact">
-            <div>
+            <div data-depth>
               <p className="lead">Have a role or a project in mind? Send me a message and I'll get back to you.</p>
               <p><a href={`mailto:${profile.email}`}>{profile.email}</a></p>
               <p>{profile.location}</p>
             </div>
             <Contact />
           </div>
-        </Reveal>
+        </section>
       </main>
 
       <footer>Built with React, Node.js, Express and MongoDB · © {new Date().getFullYear()} Ankita</footer>
