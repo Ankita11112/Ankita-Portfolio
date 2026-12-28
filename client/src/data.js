@@ -1,4 +1,3 @@
-import photo from "./ankita.webp";
 import cutout from "./ankita-cutout.webp";
 
 const GH = "https://github.com/Ankita11112";
@@ -12,9 +11,7 @@ export const profile = {
   email: "ankita35190@gmail.com",
   github: GH,
   linkedin: "https://www.linkedin.com/in/ankita-5a405a218/",
-  title: "Full Stack Web & Mobile Developer",
-  avatar: photo, // passport-size portrait (7:9)
-  cutout, // portrait with the background removed, for the hero
+  cutout, // portrait with the background removed, shown in the hero
   resume: GH + "/Ankita-Portfolio/raw/main/Ankita_Resume.pdf",
 };
 
@@ -73,12 +70,12 @@ export const projects = [
   { title: "ProShop", type: "Full Stack", text: "E-commerce store with cart, multi-step checkout, dark mode and an admin panel, backed by a REST API.", tech: ["React", "Redux Toolkit", "Express", "MongoDB"], link: GH + "/Proshop" },
   { title: "Medical Store", type: "Full Stack", text: "Medicine catalogue with JWT login, admin-only product management and image uploads.", tech: ["Node.js", "Express", "MongoDB", "JWT"], link: GH + "/Medical-Project" },
   { title: "Resume Builder", type: "Frontend", text: "Pick a template, fill a guided form and download a professional resume as a PDF.", tech: ["React", "Redux Toolkit", "jsPDF"], link: GH + "/Jobhub-Resume-Builder" },
-  { title: "Abeona Flight Search", type: "Full Stack", text: "Custom private-jet flight search page with dynamic results, built on Wix Velo for Abeona International.", tech: ["Wix Velo", "Wix CMS"] },
-  { title: "APMA Pro", type: "Full Stack", text: "Professional and educational services platform with structured CMS collections and dynamic course pages.", tech: ["Wix Velo", "Wix CMS"] },
-  { title: "Evelyn Awaits", type: "Full Stack", text: "Image generation feature that lets customers create and frame personalized images.", tech: ["Wix Velo", "Cloudinary API"] },
-  { title: "Ritually", type: "Client Work", text: "Spiritual services platform with online pooja booking, secure payments and a management dashboard.", tech: ["Online Booking", "Payments"] },
-  { title: "Edunira", type: "Full Stack", text: "Edunira platform on Wix Velo, including its Institution Dashboard and Admin Dashboard.", tech: ["Wix Velo", "Wix CMS"] },
-  { title: "Spider Mower", type: "Full Stack", text: "Rebuilt spidermower.com on Wix with an SEO migration from the old site, plus a product configurator on Wix CMS.", tech: ["Wix", "Wix CMS", "SEO"] },
+  { title: "Abeona Flight Search", type: "Client Project", text: "Custom private-jet flight search page with dynamic results, built on Wix Velo for Abeona International.", tech: ["Wix Velo", "Wix CMS"] },
+  { title: "APMA Pro", type: "Client Project", text: "Professional and educational services platform with structured CMS collections and dynamic course pages.", tech: ["Wix Velo", "Wix CMS"] },
+  { title: "Evelyn Awaits", type: "Client Project", text: "Image generation feature that lets customers create and frame personalized images.", tech: ["Wix Velo", "Cloudinary API"] },
+  { title: "Ritually", type: "Client Project", text: "Spiritual services platform with online pooja booking, secure payments and a management dashboard.", tech: ["Online Booking", "Payments"] },
+  { title: "Edunira", type: "Client Project", text: "Edunira platform on Wix Velo, including its Institution Dashboard and Admin Dashboard.", tech: ["Wix Velo", "Wix CMS"] },
+  { title: "Spider Mower", type: "Client Project", text: "Rebuilt spidermower.com on Wix with an SEO migration from the old site, plus a product configurator on Wix CMS.", tech: ["Wix", "Wix CMS", "SEO"] },
   { title: "Countries Explorer", type: "Frontend", text: "Browse every country with search, region filter, pagination, detail pages and dark mode.", tech: ["React", "REST Countries API"], link: GH + "/Various-Countries-flags-Project-React" },
   { title: "Travello", type: "Frontend", text: "Travel landing page with a video hero, destination cards and scroll animations.", tech: ["React", "Vite", "Sass"], link: GH + "/Travello-React-Project" },
 ];
