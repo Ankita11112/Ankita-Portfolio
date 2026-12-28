@@ -1,3 +1,5 @@
+import photo from "./ankita.webp";
+
 const GH = "https://github.com/Ankita11112";
 
 export const profile = {
@@ -9,7 +11,8 @@ export const profile = {
   email: "ankita35190@gmail.com",
   github: GH,
   linkedin: "https://www.linkedin.com/in/ankita-5a405a218/",
-  avatar: GH + ".png?size=400",
+  title: "Full Stack Web & Mobile Developer",
+  avatar: photo, // passport-size portrait (7:9)
   resume: GH + "/Ankita-Portfolio/raw/main/Ankita_Resume.pdf",
 };
 
