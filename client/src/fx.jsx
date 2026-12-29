@@ -40,6 +40,7 @@ export function SkillSphere({ items }) {
     let ax = 0.004;
     let ay = 0.006;
     let frame;
+    let on = false;
     const move = (e) => {
       const box = el.getBoundingClientRect();
       ay = ((e.clientX - box.left) / box.width - 0.5) * 0.05;
@@ -60,12 +61,20 @@ export function SkillSphere({ items }) {
         tag.style.opacity = 0.25 + ((z2 + 1) / 2) * 0.75;
         tag.style.zIndex = Math.round((z2 + 1) * 50);
       });
-      if (!calm()) frame = requestAnimationFrame(draw);
+      if (on) frame = requestAnimationFrame(draw);
     };
     draw();
+    // The globe only turns while it is on screen.
+    const io = new IntersectionObserver(([e]) => {
+      cancelAnimationFrame(frame);
+      on = e.isIntersecting && !calm();
+      if (on) frame = requestAnimationFrame(draw);
+    });
+    io.observe(el);
     el.addEventListener("pointermove", move);
     return () => {
       cancelAnimationFrame(frame);
+      io.disconnect();
       el.removeEventListener("pointermove", move);
     };
   }, [items]);
