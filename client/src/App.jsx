@@ -31,49 +31,32 @@ function useTyping(words) {
   return text;
 }
 
-// Drives the 3D motion from scrolling and the pointer.
-// Every [data-depth] block gets --p (1 below the screen centre, 0 at it, -1 above) and --a (its size),
-// which the stylesheet turns into tilt, slide and fade. The hero poster reads --px and --py (pointer position).
-function useDepth() {
+// Each [data-depth] block tilts up into place once, when it first comes on screen.
+// Sections that are off screen get their CSS animations paused, so the page stays light.
+function useReveal() {
   useEffect(() => {
-    if (calm()) return;
-    const root = document.documentElement;
-    const pointer = { x: 0, y: 0 };
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const vh = window.innerHeight;
-      const mid = vh / 2;
-      root.style.setProperty("--scroll", window.scrollY.toFixed(0));
-      root.style.setProperty("--px", pointer.x.toFixed(3));
-      root.style.setProperty("--py", pointer.y.toFixed(3));
-      document.querySelectorAll("[data-depth]").forEach((el) => {
-        const box = el.getBoundingClientRect();
-        const gap = mid < box.top ? box.top - mid : mid > box.bottom ? box.bottom - mid : 0;
-        const p = Math.max(-1, Math.min(1, gap / (vh * 0.55)));
-        el.style.setProperty("--p", p.toFixed(3));
-        el.style.setProperty("--a", Math.abs(p).toFixed(3));
-      });
-    };
-    const request = () => { if (!frame) frame = requestAnimationFrame(update); };
-    const onPointer = (e) => {
-      pointer.x = e.clientX / window.innerWidth - 0.5;
-      pointer.y = e.clientY / window.innerHeight - 0.5;
-      root.style.setProperty("--mx", `${e.clientX}px`);
-      root.style.setProperty("--my", `${e.clientY}px`);
-      request();
-    };
-    update();
-    window.addEventListener("scroll", request, { passive: true });
-    window.addEventListener("resize", request);
-    window.addEventListener("pointermove", onPointer);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", request);
-      window.removeEventListener("resize", request);
-      window.removeEventListener("pointermove", onPointer);
-    };
+    const blocks = document.querySelectorAll("[data-depth]");
+    if (calm()) { blocks.forEach((el) => el.classList.add("in")); return; }
+    const show = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add("in");
+      show.unobserve(e.target);
+    }), { rootMargin: "0px 0px -8% 0px" });
+    blocks.forEach((el) => show.observe(el));
+    const live = new IntersectionObserver((entries) => entries.forEach((e) => e.target.classList.toggle("live", e.isIntersecting)));
+    document.querySelectorAll("main > section").forEach((el) => live.observe(el));
+    return () => { show.disconnect(); live.disconnect(); };
   }, []);
+}
+
+// The role line under the photo. It is its own component so typing does not redraw the whole page.
+function Typed({ words }) {
+  const text = useTyping(words);
+  return (
+    <p className="typed" aria-label={words.join(", ")}>
+      {words.map((w) => <span className="typed-size" key={w} aria-hidden="true">{w}</span>)}{text}<span className="caret" />
+    </p>
+  );
 }
 
 function Counter({ value, suffix }) {
@@ -101,20 +84,38 @@ const Head = ({ no, children }) => (
   <header className="head" data-depth><span>{no}</span><h2>{children}</h2></header>
 );
 
+// A small drawing of a screen for each kind of project, used as the picture on its card.
+const KIND = { "Full Stack": "dash", "Client Project": "site", Frontend: "page", Mobile: "phone" };
+const HUES = [250, 172, 14, 212, 280, 150, 32, 198, 330, 262, 186, 20, 228, 160];
+function Mock({ kind }) {
+  if (kind === "phone") return <div className="mock phone"><div><i /><b /><b /><b /></div><div><i /><b /><b /><b /></div></div>;
+  if (kind === "dash") return <div className="mock dash"><aside><b /><b /><b /><b /></aside><div><div className="tiles"><i /><i /><i /></div><div className="bars"><u /><u /><u /><u /><u /><u /></div></div></div>;
+  if (kind === "page") return <div className="mock page"><b /><em /><div className="tiles"><i /><i /><i /><i /></div></div>;
+  return <div className="mock site"><div className="lines"><b /><b /><em /></div><i /><div className="tiles"><i /><i /><i /></div></div>;
+}
+
 // Projects as a 3D cover flow: the chosen card faces you and its neighbours lean away on both sides.
-// Use the arrows, the arrow keys, a swipe, or click a side card. It moves on by itself until you touch it.
+// Use the arrows, the arrow keys, a swipe, or click a side card. It moves on by itself while it is on screen, until you touch it.
 function Flow({ items }) {
   const [at, setAt] = useState(0);
   const [auto, setAuto] = useState(!calm());
+  const [seen, setSeen] = useState(false);
+  const wrap = useRef(null);
   const drag = useRef({ x: null, moved: false });
   const n = items.length;
   const go = (i) => setAt(((i % n) + n) % n);
 
   useEffect(() => {
-    if (!auto || n < 2) return;
-    const timer = setInterval(() => setAt((i) => (i + 1) % n), 3200);
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: 0.3 });
+    io.observe(wrap.current);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!auto || !seen || n < 2) return;
+    const timer = setInterval(() => setAt((i) => (i + 1) % n), 4000);
     return () => clearInterval(timer);
-  }, [auto, n]);
+  }, [auto, seen, n]);
 
   const keys = (e) => {
     if (e.key === "ArrowRight") go(at + 1);
@@ -133,7 +134,7 @@ function Flow({ items }) {
   };
 
   return (
-    <div className="flow-wrap" data-depth onPointerEnter={() => setAuto(false)} onFocus={() => setAuto(false)}>
+    <div className="flow-wrap" ref={wrap} onPointerEnter={() => setAuto(false)} onFocus={() => setAuto(false)}>
       <div className="flow" tabIndex={0} role="group" aria-label="Projects. Use the left and right arrow keys." onKeyDown={keys}
         onPointerDown={(e) => { drag.current = { x: e.clientX, moved: false }; }} onPointerUp={up}>
         {items.map((p, i) => {
@@ -141,23 +142,29 @@ function Flow({ items }) {
           if (n > 4 && d > n / 2) d -= n;
           if (n > 4 && d < -n / 2) d += n;
           const far = Math.abs(d);
+          if (far > 3) return null; // only the cards near the middle are drawn
+          const no = projects.indexOf(p);
           return (
             <article
               key={p.title}
-              className={d === 0 ? "card project active" : "card project"}
+              className={d === 0 ? "project active" : "project"}
               aria-hidden={d !== 0}
-              style={{ transform: `translateX(${Math.sign(d) * (far ? 66 + (far - 1) * 38 : 0)}%) translateZ(${-far * 150}px) rotateY(${d === 0 ? 0 : d < 0 ? 46 : -46}deg)`, zIndex: 50 - far, opacity: far > 3 ? 0 : 1, pointerEvents: far > 3 ? "none" : "auto" }}
+              style={{ transform: `translateX(${Math.sign(d) * (far ? 62 + (far - 1) * 34 : 0)}%) translateZ(${-far * 140}px) rotateY(${d === 0 ? 0 : d < 0 ? 42 : -42}deg)`, zIndex: 50 - far, opacity: far > 2 ? 0 : 1, pointerEvents: far > 2 ? "none" : "auto" }}
               onClick={() => pick(i)}
             >
-              <div className="cover" style={{ "--h": (projects.indexOf(p) * 53 + 250) % 360 }} aria-hidden="true">
-                <i /><i /><i />
-                <span>{p.title}</span>
+              <div className="shot" style={{ "--h": HUES[no % HUES.length] }} aria-hidden="true">
+                <div className="shot-bar"><i /><i /><i /><b>{p.title}</b></div>
+                <Mock kind={KIND[p.type]} />
               </div>
-              <span className="tag">{p.type}</span>
+              <div className="meta"><span className="tag">{p.type}</span><span className="no">{String(no + 1).padStart(2, "0")}</span></div>
               <h3>{p.title}</h3>
               <p>{p.text}</p>
               <div className="tech">{p.tech.map((t) => <span key={t}>{t}</span>)}</div>
-              {p.link ? <a className="more" href={p.link} target="_blank" rel="noreferrer" tabIndex={d === 0 ? 0 : -1}>View code on GitHub</a> : <span className="more muted">Client project</span>}
+              <div className="foot">
+                {p.link
+                  ? <a className="more" href={p.link} target="_blank" rel="noreferrer" tabIndex={d === 0 ? 0 : -1}>View code on GitHub <span aria-hidden="true">&rarr;</span></a>
+                  : <span className="more muted">Client work, code is private</span>}
+              </div>
             </article>
           );
         })}
@@ -244,14 +251,21 @@ function Contact() {
 }
 
 export default function App() {
-  const typed = useTyping(profile.roles);
+  const poster = useRef(null);
   const [dark, setDark] = useState(false);
   const [menu, setMenu] = useState(false);
   const [active, setActive] = useState("");
   const [filter, setFilter] = useState("All");
   const types = ["All", ...new Set(projects.map((p) => p.type))];
   const shown = projects.filter((p) => filter === "All" || p.type === filter);
-  useDepth();
+  useReveal();
+
+  // The hero leans a little towards the pointer. Only the poster is touched, not the whole page.
+  const lean = (e) => {
+    if (calm()) return;
+    poster.current.style.setProperty("--px", (e.clientX / window.innerWidth - 0.5).toFixed(3));
+    poster.current.style.setProperty("--py", (e.clientY / window.innerHeight - 0.5).toFixed(3));
+  };
 
   useEffect(() => { document.documentElement.dataset.theme = dark ? "dark" : "light"; }, [dark]);
 
@@ -265,10 +279,7 @@ export default function App() {
   return (
     <>
       <ScrollProgress />
-      <div className="backdrop" aria-hidden="true">
-        <i className="blob b1" /><i className="blob b2" /><i className="blob b3" />
-        <i className="spot" />
-      </div>
+      <div className="backdrop" aria-hidden="true" />
 
       <header className="nav">
         <a className="logo" href="#top">Ankita<span>.</span></a>
@@ -283,7 +294,7 @@ export default function App() {
 
       <main id="top">
         <section className="hero">
-          <div className="poster">
+          <div className="poster" ref={poster} onPointerMove={lean}>
             <h1 className="giant" aria-label={`${profile.name}, Full Stack Developer`}><span>Full Stack</span><span>Developer</span></h1>
             <div className="portrait"><img className="cutout" src={profile.cutout} alt="Portrait of Ankita" width="440" height="644" /></div>
             {CHIPS.map((name, i) => <span className={`float c${i}`} key={name}>{name}</span>)}
@@ -292,7 +303,7 @@ export default function App() {
           <div className="hero-row">
             <div>
               <p className="eyebrow">Hello, I'm {profile.name}</p>
-              <p className="typed" aria-label={profile.roles.join(", ")}>{profile.roles.map((r) => <span className="typed-size" key={r} aria-hidden="true">{r}</span>)}{typed}<span className="caret" /></p>
+              <Typed words={profile.roles} />
             </div>
             <p className="lead">{profile.intro}</p>
             <div className="hero-cta">
