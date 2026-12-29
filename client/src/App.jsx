@@ -292,7 +292,7 @@ export default function App() {
           <div className="hero-row">
             <div>
               <p className="eyebrow">Hello, I'm {profile.name}</p>
-              <p className="typed" aria-label={profile.roles.join(", ")}>{typed}<span className="caret" /></p>
+              <p className="typed" aria-label={profile.roles.join(", ")}>{profile.roles.map((r) => <span className="typed-size" key={r} aria-hidden="true">{r}</span>)}{typed}<span className="caret" /></p>
             </div>
             <p className="lead">{profile.intro}</p>
             <div className="hero-cta">
