@@ -94,11 +94,16 @@ export default function Chart3D({ data, unit }) {
     host.addEventListener("pointerup", up);
     host.addEventListener("pointercancel", up);
 
-    const start = performance.now();
+    let start = null;
+    let odd = false;
     const still = calm();
     let frame;
     const draw = (now) => {
+      if (start === null) start = now;
       const t = now - start;
+      // Once the bars have grown, the slow sway is drawn on every second frame.
+      odd = !odd;
+      if (odd && !drag && t > 2200) { frame = requestAnimationFrame(draw); return; }
       bars.forEach((b, i) => {
         const p = still ? 1 : Math.min(1, Math.max(0, (t - i * 140) / 900));
         const grow = 1 - Math.pow(1 - p, 3);
@@ -111,12 +116,20 @@ export default function Chart3D({ data, unit }) {
       camera.position.set(radius * Math.sin(theta) * Math.cos(phi), 110 + radius * Math.sin(phi), radius * Math.cos(theta) * Math.cos(phi));
       camera.lookAt(0, 105, 0);
       renderer.render(scene, camera);
-      frame = requestAnimationFrame(draw);
+      if (on) frame = requestAnimationFrame(draw);
     };
-    frame = requestAnimationFrame(draw);
+    // The chart only draws while it is on screen.
+    let on = false;
+    const io = new IntersectionObserver(([e]) => {
+      cancelAnimationFrame(frame);
+      on = e.isIntersecting;
+      if (on) frame = requestAnimationFrame(draw);
+    });
+    io.observe(host);
 
     return () => {
       cancelAnimationFrame(frame);
+      io.disconnect();
       window.removeEventListener("resize", size);
       host.removeEventListener("pointerdown", down);
       host.removeEventListener("pointermove", move);
