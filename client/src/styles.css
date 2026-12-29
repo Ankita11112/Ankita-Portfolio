@@ -76,6 +76,8 @@ section { padding: 90px 0; }
 .hero-row { display: grid; grid-template-columns: 1.1fr 1.3fr auto; gap: 30px; align-items: center; margin-top: 26px; }
 .hero-row .lead { margin: 0; font-size: 17px; }
 .hero-row .typed { margin: 4px 0 0; font-size: clamp(20px, 2.1vw, 28px); white-space: nowrap; }
+/* Hidden copies of every role keep the column as wide as the longest one, so the row does not jump while typing */
+.typed-size { display: block; height: 0; padding-right: 8px; overflow: hidden; visibility: hidden; }
 .hero-cta .actions { margin: 0 0 12px; }
 .scroll-hint { position: absolute; bottom: 22px; left: 50%; translate: -50% 0; color: var(--muted); font-size: 14px; letter-spacing: .12em; text-transform: uppercase; animation: bob 2s ease-in-out infinite; }
 
